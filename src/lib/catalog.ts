@@ -343,9 +343,13 @@ export function appendHouseFragrances(products: Product[], filter: {
   search?: string;
   minPrice?: number;
   maxPrice?: number;
-} = {}): Product[] {
+} = {}, excludedSlugs: Set<string> = new Set()): Product[] {
   const slugs = new Set(products.map((product) => product.slug));
-  const extras = houseFragrances.filter((product) => !slugs.has(product.slug) && matchesHouseFilter(product, filter));
+  const extras = houseFragrances.filter((product) =>
+    !slugs.has(product.slug) &&
+    !excludedSlugs.has(product.slug) &&
+    matchesHouseFilter(product, filter)
+  );
   return [...products, ...extras];
 }
 

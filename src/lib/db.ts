@@ -401,10 +401,21 @@ export interface ProductFilter {
 
 export async function getProducts(filter: ProductFilter = {}): Promise<Product[]> {
   try {
-    return appendHouseFragrances(await loadProductsFromDatabase(filter), filter);
+    const hidden = new Set(await getHiddenProductSlugs());
+    return appendHouseFragrances(await loadProductsFromDatabase(filter), filter, hidden);
   } catch (err) {
     console.error('Error fetching products:', err);
     return appendHouseFragrances([], filter);
+  }
+}
+
+/** Database-only products for admin management (no hardcoded catalog fallback). */
+export async function getDatabaseProducts(filter: ProductFilter = {}): Promise<Product[]> {
+  try {
+    return await loadProductsFromDatabase(filter);
+  } catch (err) {
+    console.error('Error fetching database products:', err);
+    return [];
   }
 }
 
@@ -519,7 +530,8 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     return await loadProductBySlug(slug);
   } catch (err) {
     console.error('Error fetching product:', err);
-    return findHouseFragrance(slug);
+    const hidden = await getHiddenProductSlugs().catch(() => []);
+    return hidden.includes(slug) ? null : findHouseFragrance(slug);
   }
 }
 
@@ -531,7 +543,10 @@ async function loadProductBySlug(slug: string): Promise<Product | null> {
     'SELECT p.*, c.name as collection_name, c.slug as collection_slug FROM products p LEFT JOIN collections c ON p.collection_id = c.id WHERE p.slug = ? LIMIT 1',
     [slug]
   );
-  if (!rows || rows.length === 0) return findHouseFragrance(slug);
+  if (!rows || rows.length === 0) {
+    const hidden = await getHiddenProductSlugs();
+    return hidden.includes(slug) ? null : findHouseFragrance(slug);
+  }
 
   const product = mapProduct(rows[0]);
   if (rows[0].collection_name) {
@@ -640,6 +655,10 @@ export async function createProduct(prod: any): Promise<Product> {
 
   const productId = result.insertId;
 
+  if (prod.slug) {
+    await unhideProductSlug(String(prod.slug));
+  }
+
   if (Array.isArray(prod.notes)) {
     for (const note of prod.notes) {
       await db.query(
@@ -668,6 +687,11 @@ export async function updateProduct(id: number, updates: any): Promise<Product |
   await ensureDetailColumns();
   await ensureComingSoonColumn();
   const db = getPool();
+  const [existingRows] = await db.query<RowDataPacket[]>(
+    'SELECT slug FROM products WHERE id = ? LIMIT 1',
+    [id]
+  );
+  const oldSlug = existingRows[0]?.slug ? String(existingRows[0].slug) : '';
   const fields: string[] = [];
   const values: any[] = [];
 
@@ -729,6 +753,12 @@ export async function updateProduct(id: number, updates: any): Promise<Product |
     values.push(new Date());
     values.push(id);
     await db.query(`UPDATE products SET ${fields.join(', ')} WHERE id = ?`, values);
+
+    const updatedSlug = updates.slug !== undefined ? String(updates.slug) : oldSlug;
+    if (updatedSlug && updatedSlug !== oldSlug) {
+      await hideProductSlug(oldSlug);
+      await unhideProductSlug(updatedSlug);
+    }
   }
 
   if (Array.isArray(updates.notes)) {
@@ -758,10 +788,28 @@ export async function updateProduct(id: number, updates: any): Promise<Product |
 
 export async function deleteProduct(id: number): Promise<void> {
   const db = getPool();
-  await db.query('DELETE FROM fragrance_notes WHERE product_id = ?', [id]);
-  await db.query('DELETE FROM product_variants WHERE product_id = ?', [id]);
-  await db.query('DELETE FROM reviews WHERE product_id = ?', [id]);
-  await db.query('DELETE FROM products WHERE id = ?', [id]);
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT slug FROM products WHERE id = ? LIMIT 1',
+    [id]
+  );
+  const slug = rows[0]?.slug ? String(rows[0].slug) : '';
+  const childTables = ['fragrance_notes', 'product_variants', 'reviews'];
+  for (const table of childTables) {
+    try {
+      await db.query(`DELETE FROM ${table} WHERE product_id = ?`, [id]);
+    } catch (err: any) {
+      if (err?.code !== 'ER_NO_SUCH_TABLE') throw err;
+    }
+  }
+  try {
+    await db.query('DELETE FROM products WHERE id = ?', [id]);
+  } catch (err: any) {
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+      throw new Error('This product is referenced by existing orders and cannot be deleted.');
+    }
+    throw err;
+  }
+  await hideProductSlug(slug);
 }
 
 // ----------------- Blog Posts Operations -----------------
@@ -1046,6 +1094,53 @@ async function ensureHomepageTable() {
     console.error('Could not prepare homepage images:', err?.message || err);
   }
   homepageTableReady = true;
+}
+
+const HIDDEN_PRODUCT_SLUGS_KEY = 'hidden_product_slugs';
+
+export async function getHiddenProductSlugs(): Promise<string[]> {
+  await ensureHomepageTable();
+  const db = getPool();
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT setting_value FROM site_settings WHERE setting_key = ? LIMIT 1',
+    [HIDDEN_PRODUCT_SLUGS_KEY]
+  );
+  const raw = rows[0]?.setting_value;
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(String(raw));
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return String(raw).split(',').map((slug) => slug.trim()).filter(Boolean);
+  }
+}
+
+async function saveHiddenProductSlugs(slugs: string[]): Promise<void> {
+  await ensureHomepageTable();
+  const db = getPool();
+  await db.query(
+    `INSERT INTO site_settings (setting_key, setting_value, updated_at)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)`,
+    [HIDDEN_PRODUCT_SLUGS_KEY, JSON.stringify(Array.from(new Set(slugs))), new Date()]
+  );
+}
+
+export async function hideProductSlug(slug: string): Promise<void> {
+  if (!slug) return;
+  const current = await getHiddenProductSlugs();
+  if (!current.includes(slug)) {
+    await saveHiddenProductSlugs([...current, slug]);
+  }
+}
+
+export async function unhideProductSlug(slug: string): Promise<void> {
+  if (!slug) return;
+  const current = await getHiddenProductSlugs();
+  const next = current.filter((existing) => existing !== slug);
+  if (next.length !== current.length) {
+    await saveHiddenProductSlugs(next);
+  }
 }
 
 export async function getHomepageImages(): Promise<HomepageImages> {

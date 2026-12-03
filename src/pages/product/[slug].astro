@@ -2,7 +2,6 @@
 import Layout from '../../layouts/Layout.astro';
 import { ProductDetailView } from '../../components/ProductDetailView';
 import { getProductBySlug, getProducts } from '../../lib/db';
-import { findHouseFragrance } from '../../lib/catalog';
 
 const { slug } = Astro.params;
 
@@ -16,10 +15,6 @@ try {
   products = await getProducts();
 } catch (e) {
   console.error('Error fetching product for SSR:', e);
-}
-
-if (!product && slug) {
-  product = findHouseFragrance(slug);
 }
 
 if (!product) {

@@ -374,7 +374,9 @@ export const AdminPortal: React.FC = () => {
 
       // Products
       let loadedProducts: Product[] = [];
-      const prodRes = await fetch(`${API_BASE_URL}/api/products`);
+      const prodRes = await fetch(`${API_BASE_URL}/api/admin/products`, {
+        headers: getAuthHeaders(),
+      });
       if (prodRes.ok) {
         const prodData = await prodRes.json();
         if (prodData && prodData.length > 0) {

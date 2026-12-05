@@ -2,10 +2,11 @@
 import Layout from '../layouts/Layout.astro';
 import AboutStory from '../components/AboutStory.astro';
 import { HeroCarousel } from '../components/HeroCarousel';
-import { getHomepageImages } from '../lib/db';
-import { HOMEPAGE_IMAGE_DEFAULTS, type HomepageImages } from '../lib/homepage';
+import { getHomepageImages, getProducts } from '../lib/db';
+import { HERO_SLIDES, HOMEPAGE_IMAGE_DEFAULTS, type HomepageImages } from '../lib/homepage';
 
 let homeImages: HomepageImages = { ...HOMEPAGE_IMAGE_DEFAULTS };
+let products: Awaited<ReturnType<typeof getProducts>> = [];
 
 try {
   homeImages = await getHomepageImages();
@@ -13,16 +14,34 @@ try {
   console.error('Error fetching homepage images:', e);
 }
 
+try {
+  products = await getProducts();
+} catch (e) {
+  console.error('Error fetching homepage products:', e);
+}
+
+const heroSlides = products
+  .filter((product) => product.showInHero !== false && product.imageUrl)
+  .map((product) => ({
+    src: product.imageUrl || '',
+    alt: product.name,
+    href: `/product/${product.slug}`,
+    kicker: product.concentration || 'Extrait De Parfum',
+    title: product.name,
+  }));
+
+const slides = heroSlides.length > 0 ? heroSlides : HERO_SLIDES;
+
 ---
 
 <Layout title="Dion Fragrance">
-  <HeroCarousel client:load />
+  <HeroCarousel client:load slides={slides} />
 
   <section class="pt-10 sm:pt-14 pb-4 px-3.5 sm:px-6 lg:px-8 max-w-5xl mx-auto font-['Poppins',sans-serif]">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-14 items-center">
       <div class="mx-auto w-full max-w-xs aspect-[35/45] rounded-2xl overflow-hidden bg-white shadow-md">
         <img
-          src="/profile.jpg"
+          src={homeImages.founder}
           alt="Dion Fragrance profile"
           class="w-full h-full object-cover object-[center_20%]"
         />

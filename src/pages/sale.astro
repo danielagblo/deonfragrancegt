@@ -3,6 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import { SaleView } from '../components/SaleView';
 import { getProducts } from '../lib/db';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 let products: any[] = [];
 
 try {

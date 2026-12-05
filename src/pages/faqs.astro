@@ -4,6 +4,9 @@ import type { FAQ } from '../types';
 import { getFaqs } from '../lib/db';
 import { HOUSE_FAQS } from '../lib/faqs';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 let faqs: FAQ[] = [];
 
 try {

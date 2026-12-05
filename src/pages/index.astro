@@ -5,6 +5,9 @@ import { HeroCarousel } from '../components/HeroCarousel';
 import { getHomepageImages, getProducts } from '../lib/db';
 import { HERO_SLIDES, HOMEPAGE_IMAGE_DEFAULTS, type HomepageImages } from '../lib/homepage';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 let homeImages: HomepageImages = { ...HOMEPAGE_IMAGE_DEFAULTS };
 let products: Awaited<ReturnType<typeof getProducts>> = [];
 

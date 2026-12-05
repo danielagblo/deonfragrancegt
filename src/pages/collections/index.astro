@@ -5,6 +5,9 @@ import { getProducts } from '../../lib/db';
 import { isAttar } from '../../lib/catalog';
 import type { Product } from '../../types';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const search = Astro.url.searchParams.get('search')?.trim() || '';
 let products: Product[] = [];
 

@@ -4,6 +4,9 @@ import type { BlogPost } from '../../types';
 import { getBlogPostBySlug } from '../../lib/db';
 import { renderBlogHtml } from '../../lib/blogContent';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const { slug } = Astro.params;
 
 let post: BlogPost = {

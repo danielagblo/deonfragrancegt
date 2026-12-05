@@ -3,6 +3,9 @@ import Layout from '../../layouts/Layout.astro';
 import type { BlogPost } from '../../types';
 import { getBlogPosts } from '../../lib/db';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 let articles: BlogPost[] = [];
 
 try {

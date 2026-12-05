@@ -3,6 +3,9 @@ import Layout from '../../layouts/Layout.astro';
 import { ProductCard } from '../../components/ProductCard';
 import { getCollections, getProducts } from '../../lib/db';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const { slug } = Astro.params;
 
 let collections: any[] = [];

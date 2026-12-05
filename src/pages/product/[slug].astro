@@ -3,6 +3,9 @@ import Layout from '../../layouts/Layout.astro';
 import { ProductDetailView } from '../../components/ProductDetailView';
 import { getProductBySlug, getProducts } from '../../lib/db';
 
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const { slug } = Astro.params;
 
 let product = null;

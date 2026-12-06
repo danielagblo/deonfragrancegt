@@ -21,7 +21,7 @@ try {
 }
 
 if (!product) {
-  product = products.find((p) => p.slug === slug) || products[0] || {
+  product = {
     id: 0,
     name: slug ? slug.replace(/-/g, ' ').toUpperCase() : 'Fragrance',
     slug: slug || '',

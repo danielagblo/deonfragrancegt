@@ -4,7 +4,6 @@ import mysql from 'mysql2/promise';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { Collection, Product, FragranceNote, ProductVariant, Review, Order, OrderItem, BlogPost, FAQ, NewsletterSubscriber } from '../types';
 import { HOMEPAGE_IMAGE_DEFAULTS, type HomepageImageKey, type HomepageImages } from './homepage';
-import { appendHouseFragrances, findHouseFragrance } from './catalog';
 
 let pool: mysql.Pool | null = null;
 let heroColumnReady = false;
@@ -401,11 +400,10 @@ export interface ProductFilter {
 
 export async function getProducts(filter: ProductFilter = {}): Promise<Product[]> {
   try {
-    const hidden = new Set(await getHiddenProductSlugs());
-    return appendHouseFragrances(await loadProductsFromDatabase(filter), filter, hidden);
+    return await loadProductsFromDatabase(filter);
   } catch (err) {
     console.error('Error fetching products:', err);
-    return appendHouseFragrances([], filter);
+    return [];
   }
 }
 
@@ -530,8 +528,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     return await loadProductBySlug(slug);
   } catch (err) {
     console.error('Error fetching product:', err);
-    const hidden = await getHiddenProductSlugs().catch(() => []);
-    return hidden.includes(slug) ? null : findHouseFragrance(slug);
+    return null;
   }
 }
 
@@ -543,10 +540,7 @@ async function loadProductBySlug(slug: string): Promise<Product | null> {
     'SELECT p.*, c.name as collection_name, c.slug as collection_slug FROM products p LEFT JOIN collections c ON p.collection_id = c.id WHERE p.slug = ? LIMIT 1',
     [slug]
   );
-  if (!rows || rows.length === 0) {
-    const hidden = await getHiddenProductSlugs();
-    return hidden.includes(slug) ? null : findHouseFragrance(slug);
-  }
+  if (!rows || rows.length === 0) return null;
 
   const product = mapProduct(rows[0]);
   if (rows[0].collection_name) {

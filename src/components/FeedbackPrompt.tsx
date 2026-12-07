@@ -169,7 +169,7 @@ export const FeedbackPrompt: React.FC = () => {
                 Thank you.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[#1C140C]/70">
-                We will use your answers to improve the site. Skytech Ghana, the developers of this website, will read them.
+                This survey is conducted by the developer, Skytech Ghana, to ensure optimal website performance and prompt client satisfaction.
               </p>
             </div>
           ) : (

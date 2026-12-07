@@ -42,22 +42,21 @@ export const POST: APIRoute = async ({ request }) => {
       improvement,
     };
 
-    const crm = await fetch(CRM_FEEDBACK_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!crm.ok) {
-      const details = await crm.text().catch(() => '');
-      console.error('CRM feedback was rejected:', crm.status, details.slice(0, 300));
-      return new Response(JSON.stringify({ error: 'Could not send that just now. Please try again.' }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json' },
+    try {
+      const crm = await fetch(CRM_FEEDBACK_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
       });
+      if (!crm.ok) {
+        const details = await crm.text().catch(() => '');
+        console.error('CRM feedback was not accepted:', crm.status, details.slice(0, 300), payload);
+      }
+    } catch (err) {
+      console.error('CRM feedback could not be sent:', err, payload);
     }
 
     return new Response(JSON.stringify({ ok: true }), {

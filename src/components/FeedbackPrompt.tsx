@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 
-const STORAGE_KEY = 'dion-feedback-prompt';
-const DELAY_MS = 40_000;
+const STORAGE_KEY = 'dion-survey-seen';
+const DONE_KEY = 'dion-survey-done';
+const SHOW_AT_KEY = 'dion-survey-show-at';
+const MIN_DELAY_MS = 8_000;
+const MAX_DELAY_MS = 45_000;
 const EXPERIENCES = ['Easy to use', 'Mostly fine', 'Difficult'] as const;
 const OFFER_ANSWERS = ['Yes', 'Not yet'] as const;
 const LAST_STEP = 4;
@@ -10,22 +12,20 @@ const SKYTECH_URL = 'https://skytechghana.com';
 
 const QUESTIONS = [
   'What is the user experience like?',
-  'Would you buy from this site?',
+  'Did the site launch fast?',
   'What should we improve?',
   'What is your email address?',
 ] as const;
 
 const NOTES = [
   'This helps us improve your experience on this site.',
-  'Yes if you would. Not yet if you would not.',
+  'This is about site speed. Yes if it opened quickly.',
   'One thing is enough. You can leave this blank.',
   'We only use it to reply. We do not share it.',
 ] as const;
 
 export const FeedbackPrompt: React.FC = () => {
   const titleId = useId();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const dismissRef = useRef<() => void>(() => {});
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [email, setEmail] = useState('');
@@ -37,28 +37,44 @@ export const FeedbackPrompt: React.FC = () => {
 
   const remember = () => {
     try {
+      localStorage.setItem(DONE_KEY, '1');
       sessionStorage.setItem(STORAGE_KEY, '1');
     } catch {
       /* private browsing can block storage */
     }
   };
 
-  dismissRef.current = () => {
-    remember();
-    setOpen(false);
-  };
-
   useEffect(() => {
     let seen = false;
     try {
-      seen = sessionStorage.getItem(STORAGE_KEY) === '1';
+      seen = localStorage.getItem(DONE_KEY) === '1' || sessionStorage.getItem(STORAGE_KEY) === '1';
     } catch {
       seen = false;
     }
     if (seen) return;
 
-    const wait = Math.max(0, DELAY_MS - performance.now());
-    const timer = window.setTimeout(() => setOpen(true), wait);
+    let showAt = Date.now() + MIN_DELAY_MS;
+    try {
+      const saved = Number(sessionStorage.getItem(SHOW_AT_KEY) || 0);
+      if (saved) {
+        showAt = saved;
+      } else {
+        const delay = MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS));
+        showAt = Date.now() + delay;
+        sessionStorage.setItem(SHOW_AT_KEY, String(showAt));
+      }
+    } catch {
+      /* keep a single timer even if storage is blocked */
+    }
+    const wait = Math.max(0, showAt - Date.now());
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, '1');
+      } catch {
+        /* still show the survey */
+      }
+      setOpen(true);
+    }, wait);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -66,14 +82,8 @@ export const FeedbackPrompt: React.FC = () => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismissRef.current();
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
@@ -129,12 +139,7 @@ export const FeedbackPrompt: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      <button
-        type="button"
-        aria-label="Close survey"
-        className="absolute inset-0 bg-[#1C140C]/40 backdrop-blur-[2px]"
-        onClick={() => dismissRef.current()}
-      />
+      <div className="absolute inset-0 bg-[#1C140C]/40 backdrop-blur-[2px]" />
       <div
         role="dialog"
         aria-modal="true"
@@ -153,15 +158,6 @@ export const FeedbackPrompt: React.FC = () => {
             <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#1C140C]/45">
               {status === 'done' ? 'Survey received' : step === 0 ? 'Quick survey' : `0${step}  /  04`}
             </p>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={() => dismissRef.current()}
-              aria-label="Close"
-              className="rounded-full p-1 text-[#1C140C]/45 hover:text-[#1C140C] cursor-pointer"
-            >
-              <X size={16} strokeWidth={1.5} />
-            </button>
           </div>
 
           {status === 'done' ? (
@@ -182,7 +178,6 @@ export const FeedbackPrompt: React.FC = () => {
                 <div className="feedback-rise px-2 pb-1 pt-8 text-center">
                   <p id={titleId} className="mx-auto max-w-[18rem] text-sm leading-relaxed text-[#1C140C]/75">
                     We&apos;re conducting a quick survey to improve your experience on this site.
-                    This survey only takes a few seconds.
                   </p>
                   <button
                     type="button"
@@ -191,9 +186,10 @@ export const FeedbackPrompt: React.FC = () => {
                   >
                     Start survey
                   </button>
-                  <div className="mt-6 border-t border-[#1C140C]/10 pt-5">
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-[#1C140C]/55">Site developed by</p>
-                    <img src="/skytech.png" alt="Skytech Ghana" className="mx-auto mt-3 h-16 w-auto sm:h-[4.5rem]" />
+                  <p className="mt-3 text-xs text-[#1C140C]/55">This survey only takes a few seconds.</p>
+                  <div className="mt-6 border-t border-[#1C140C]/10 pt-4">
+                    <p className="text-[9px] uppercase tracking-[0.18em] text-[#1C140C]/45">Site developed by</p>
+                    <img src="/skytech.png" alt="Skytech Ghana" className="mx-auto mt-2.5 h-11 w-auto" />
                   </div>
                 </div>
               ) : (
@@ -309,8 +305,8 @@ export const FeedbackPrompt: React.FC = () => {
                   rel="noopener noreferrer"
                   className="flex flex-col items-center text-center text-[#1C140C]/70 hover:text-[#1C140C]"
                 >
-                  <span className="text-[10px] uppercase tracking-[0.22em]">Site developed by</span>
-                  <img src="/skytech.png" alt="Skytech Ghana" className="mt-3 h-14 w-auto sm:h-16" />
+                  <span className="text-[9px] uppercase tracking-[0.18em]">Site developed by</span>
+                  <img src="/skytech.png" alt="Skytech Ghana" className="mt-2.5 h-11 w-auto" />
                 </a>
                 {step > 0 && (
                   <button
@@ -334,8 +330,8 @@ export const FeedbackPrompt: React.FC = () => {
               rel="noopener noreferrer"
               className="mt-7 flex flex-col items-center border-t border-[#1C140C]/10 pt-5 text-[#1C140C]/70 hover:text-[#1C140C]"
             >
-              <span className="text-[10px] uppercase tracking-[0.22em]">Site developed by</span>
-              <img src="/skytech.png" alt="Skytech Ghana" className="mt-3 h-16 w-auto" />
+              <span className="text-[9px] uppercase tracking-[0.18em]">Site developed by</span>
+              <img src="/skytech.png" alt="Skytech Ghana" className="mt-2.5 h-11 w-auto" />
             </a>
           )}
         </div>

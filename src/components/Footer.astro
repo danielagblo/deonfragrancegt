@@ -63,14 +63,20 @@ import { NewsletterForm } from './NewsletterForm';
     </div>
   </div>
 
-  <div class="bg-[#1C140C] text-[#D4AF37] py-3.5 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-2 text-[11px] text-[#D4AF37]/80 font-['Poppins',sans-serif]">
+  <div class="bg-[#1C140C] text-[#D4AF37] px-4 pt-4 pb-5 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto relative flex flex-col sm:flex-row items-center justify-center gap-4 text-[11px] text-[#D4AF37]/80 font-['Poppins',sans-serif]">
       <div class="sm:absolute sm:left-0 text-center sm:text-left">
         © {new Date().getFullYear()} Dion Fragrance
       </div>
-      <div class="text-center text-[#D4AF37]">
-        Developed by <a href="https://skytechghana.com" class="font-medium hover:underline" target="_blank" rel="noopener noreferrer">Skytech Ghana</a>
-      </div>
+      <a
+        href="https://skytechghana.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="skytech-credit is-dark inline-flex flex-col items-center gap-2.5 text-[10px] font-medium uppercase tracking-[0.18em] leading-none text-white/70 no-underline hover:opacity-85"
+      >
+        <span>Site developed by</span>
+        <img src="/skytech.png" alt="Skytech Ghana" class="block h-[34px] w-auto max-w-[220px] bg-transparent brightness-0 invert" />
+      </a>
     </div>
   </div>
 </footer>

@@ -7,28 +7,25 @@ const MIN_DELAY_MS = 8_000;
 const MAX_DELAY_MS = 45_000;
 const EXPERIENCES = ['Easy to use', 'Mostly fine', 'Difficult'] as const;
 const OFFER_ANSWERS = ['Yes', 'Not yet'] as const;
-const LAST_STEP = 4;
+const LAST_STEP = 3;
 const SKYTECH_URL = 'https://skytechghana.com';
 
 const QUESTIONS = [
   'What is the user experience like?',
   'Did the site launch fast?',
   'What should we improve?',
-  'What is your email address?',
 ] as const;
 
 const NOTES = [
   'This helps us improve your experience on this site.',
   'This is about site speed. Yes if it opened quickly.',
   'One thing is enough. You can leave this blank.',
-  'We only use it to reply. We do not share it.',
 ] as const;
 
 export const FeedbackPrompt: React.FC = () => {
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
-  const [email, setEmail] = useState('');
   const [experience, setExperience] = useState<(typeof EXPERIENCES)[number] | ''>('');
   const [offerClear, setOfferClear] = useState<(typeof OFFER_ANSWERS)[number] | ''>('');
   const [improvement, setImprovement] = useState('');
@@ -87,6 +84,15 @@ export const FeedbackPrompt: React.FC = () => {
     };
   }, [open]);
 
+  const dismiss = () => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, '1');
+    } catch {
+      /* still close the survey */
+    }
+    setOpen(false);
+  };
+
   const chooseExperience = (choice: (typeof EXPERIENCES)[number]) => {
     setExperience(choice);
     setMessage('');
@@ -113,7 +119,6 @@ export const FeedbackPrompt: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           page_url: window.location.href,
-          email,
           experience,
           offer_clear: offerClear,
           improvement,
@@ -156,8 +161,16 @@ export const FeedbackPrompt: React.FC = () => {
         <div className="px-6 pb-6 pt-5 sm:px-8 sm:pb-7 sm:pt-6">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#1C140C]/45">
-              {status === 'done' ? 'Survey received' : step === 0 ? 'Quick survey' : `0${step}  /  04`}
+              {status === 'done' ? 'Survey received' : step === 0 ? 'Quick survey' : `0${step}  /  03`}
             </p>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={dismiss}
+              className="flex h-7 w-7 items-center justify-center text-xl leading-none text-[#1C140C]/45 hover:text-[#1C140C] cursor-pointer"
+            >
+              ×
+            </button>
           </div>
 
           {status === 'done' ? (
@@ -171,6 +184,13 @@ export const FeedbackPrompt: React.FC = () => {
               <p className="mt-4 text-sm leading-relaxed text-[#1C140C]/70">
                 This survey is conducted by the developer, Skytech Ghana, to ensure optimal website performance and prompt client satisfaction.
               </p>
+              <button
+                type="button"
+                onClick={dismiss}
+                className="mt-6 w-full rounded-full bg-[#D4AF37] px-4 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#1C140C] hover:bg-[#C49B2A] cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           ) : (
             <form onSubmit={submit}>
@@ -264,27 +284,6 @@ export const FeedbackPrompt: React.FC = () => {
                       maxLength={1000}
                       placeholder="For example, make the next step easier to find"
                       className="w-full resize-none rounded-2xl border border-[#1C140C]/10 bg-white px-4 py-3.5 text-sm leading-relaxed outline-none focus:border-[#D4AF37]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setStep(4)}
-                      className="mt-4 w-full rounded-full bg-[#D4AF37] px-4 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#1C140C] hover:bg-[#C49B2A] cursor-pointer"
-                    >
-                      Continue
-                    </button>
-                  </div>
-                )}
-
-                {step === 4 && (
-                  <div>
-                    <input
-                      required
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="you@email.com"
-                      autoComplete="email"
-                      className="w-full rounded-2xl border border-[#1C140C]/10 bg-white px-4 py-3.5 text-sm outline-none focus:border-[#D4AF37]"
                     />
                     {message && <p className="mt-3 text-xs leading-relaxed text-[#8a3b32]">{message}</p>}
                     <button

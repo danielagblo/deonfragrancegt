@@ -20,7 +20,7 @@ export const POST: APIRoute = async ({ request }) => {
     const improvement = String(body?.improvement || '').trim().slice(0, 1000);
     const pageUrl = String(body?.page_url || '').trim().slice(0, 500);
 
-    if (!isEmail(email)) {
+    if (email && !isEmail(email)) {
       return new Response(JSON.stringify({ error: 'Enter a valid email address.' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request }) => {
     const payload = {
       site: SITE_NAME,
       page_url: pageUrl,
-      email,
+      ...(email ? { email } : {}),
       experience,
       offer_clear: offerClear,
       improvement,
